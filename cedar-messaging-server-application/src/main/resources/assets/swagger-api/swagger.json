@@ -3,7 +3,7 @@
   "info" : {
     "description" : "Better Metadata - Better Science\n\nThe messaging server carries messages to CEDAR users: what the workbench shows as a\nnotification, and what a background process sends when it has something to report.\n\nEvery endpoint acts on the caller's own messages. Sending in a process's name is the one thing\nhere that needs a permission beyond being logged in.\n",
     "title" : "CEDAR Messaging Server API",
-    "version" : "2.9.37"
+    "version" : "2.9.38"
   },
   "paths" : {
     "/" : {
@@ -531,6 +531,49 @@
         "tags" : [ "Messages" ]
       }
     },
+    "/messages/summary" : {
+      "get" : {
+        "description" : "Report how many messages the caller has in total, how many are unread, and how many have not yet been notified. This is the counts alone, for a workbench badge that does not want the messages themselves.",
+        "operationId" : "getSummary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageSummary"
+                }
+              }
+            },
+            "description" : "Total, unread, and not-yet-notified counts"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "500" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CedarError"
+                }
+              }
+            },
+            "description" : "Internal server error"
+          }
+        },
+        "security" : [ {
+          "api_key" : [ ]
+        } ],
+        "summary" : "Count the caller's messages",
+        "tags" : [ "Messages" ]
+      }
+    },
     "/messages/{id}" : {
       "patch" : {
         "description" : "Change the notification state of one of the caller's own messages, as a JSON merge patch carrying `notificationStatus`. Nothing else about a message can be changed.",
@@ -621,49 +664,6 @@
           "api_key" : [ ]
         } ],
         "summary" : "Update a message's notification state",
-        "tags" : [ "Messages" ]
-      }
-    },
-    "/summary" : {
-      "get" : {
-        "description" : "Report how many messages the caller has in total, how many are unread, and how many have not yet been notified. This is the counts alone, for a workbench badge that does not want the messages themselves.",
-        "operationId" : "getSummary",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/MessageSummary"
-                }
-              }
-            },
-            "description" : "Total, unread, and not-yet-notified counts"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "Unauthorized"
-          },
-          "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CedarError"
-                }
-              }
-            },
-            "description" : "Internal server error"
-          }
-        },
-        "security" : [ {
-          "api_key" : [ ]
-        } ],
-        "summary" : "Count the caller's messages",
         "tags" : [ "Messages" ]
       }
     }
