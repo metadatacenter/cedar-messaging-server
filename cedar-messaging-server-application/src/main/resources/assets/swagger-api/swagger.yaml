@@ -332,8 +332,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CedarError"
-          description: "No recipient, an unsupported recipient type, or a named sender\
-            \ that is not a known process"
+          description: "A null or invalid request, no recipient, an unsupported recipient\
+            \ type, or an unknown process sender"
         "401":
           content:
             application/json:
@@ -352,6 +352,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/CedarError"
           description: No such recipient
+        "415":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The request Content-Type is not application/json
         "500":
           content:
             application/json:
@@ -466,10 +472,7 @@ components:
       properties:
         entities:
           type: object
-          additionalProperties:
-            type: object
-            description: Named domain entities associated with exception-mapped errors.
-            nullable: true
+          additionalProperties: true
           description: Named domain entities associated with exception-mapped errors.
           nullable: true
         errorId:
@@ -609,6 +612,7 @@ components:
           - rateLimitExceeded
           - rateLimitUnavailable
           - internalError
+          - null
           nullable: true
         errorReasonKey:
           type: string
@@ -621,6 +625,7 @@ components:
           - templateReferencedInInstances
           - validationError
           - continuationExpired
+          - null
           nullable: true
         errorType:
           type: string
@@ -632,6 +637,7 @@ components:
           - permission
           - server
           - validationError
+          - null
           nullable: true
         message:
           type: string
@@ -639,9 +645,7 @@ components:
           nullable: true
         objects:
           type: object
-          additionalProperties:
-            type: object
-            description: Named structured values associated with the error.
+          additionalProperties: true
           description: Named structured values associated with the error.
         operation:
           type: object
@@ -649,9 +653,7 @@ components:
           nullable: true
         parameters:
           type: object
-          additionalProperties:
-            type: object
-            description: Named scalar values associated with the error.
+          additionalProperties: true
           description: Named scalar values associated with the error.
         status:
           type: string
@@ -674,6 +676,7 @@ components:
           - logoutImmediately
           - provideAuthorizationHeader
           - refreshToken
+          - null
           nullable: true
       required:
       - status
@@ -827,6 +830,7 @@ components:
           enum:
           - submission.IMMPORT
           - submission.NCBI
+          - null
           nullable: true
         screenName:
           type: string

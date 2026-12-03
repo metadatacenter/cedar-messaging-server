@@ -171,12 +171,14 @@ public class MessagesResource extends AbstractMessagingResource {
       @ApiResponse(responseCode = "200", description = "The message as stored",
           content = @Content(schema = @Schema(ref = "#/components/schemas/Message"))),
       @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)),
-          description = "No recipient, an unsupported recipient type, or a named sender that is not a known process"),
+          description = "A null or invalid request, no recipient, an unsupported recipient type, or an unknown process sender"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Sending in a process's name without the permission to do so"),
       @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "No such recipient"),
+      @ApiResponse(responseCode = "415", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The request Content-Type is not application/json"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
+  @Consumes(MediaType.APPLICATION_JSON)
   public Response postMessage() throws CedarException {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);
@@ -187,6 +189,9 @@ public class MessagesResource extends AbstractMessagingResource {
     // here reported an unknown or misspelled property as a 500, since the processing exception this
     // used to throw carries the server's own failure status.
     PersistentMessageRequest message = c.request().getRequestBody().convert(PersistentMessageRequest.class);
+    if (message == null) {
+      return CedarResponse.badRequest().message("The request body must be a JSON object").build();
+    }
 
     PersistentMessageRecipient recipientInQuery = message.getRecipient();
     if (recipientInQuery == null) {
