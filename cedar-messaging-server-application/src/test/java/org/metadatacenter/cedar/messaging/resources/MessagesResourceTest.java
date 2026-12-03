@@ -48,6 +48,36 @@ public class MessagesResourceTest extends AbstractMessagingServerResourceTest {
   }
 
   @Test
+  public void nullAndNonJsonMessagesAreRefusedBeforeStorage() {
+    long before = messageCountForUser2();
+    try (Response response = client.target(baseUrlMessages).request().header("Authorization", authHeader1)
+        .post(Entity.json("null"))) {
+      Assertions.assertEquals(400, response.getStatus());
+      Map<String, Object> error = response.readEntity(new GenericType<>() {});
+      Assertions.assertEquals(400, error.get("statusCode"));
+    }
+    Map<String, Object> validMessage = Map.of("subject", "Must not be sent", "body", "Rejected media type",
+        "to", Map.of("recipientType", "user", "@id", cedarConfig.getTestUsers().getTestUser2().getId()));
+    for (String type : List.of("text/plain", "application/xml", CONTENT_TYPE_APPLICATION_MERGE_PATCH_JSON)) {
+      try (Response response = client.target(baseUrlMessages).request().header("Authorization", authHeader1)
+          .post(Entity.entity(org.metadatacenter.util.json.JsonMapper.STRICT_MAPPER.valueToTree(validMessage).toString(), type))) {
+        Assertions.assertEquals(415, response.getStatus(), type);
+        Map<String, Object> error = response.readEntity(new GenericType<>() {});
+        Assertions.assertEquals(415, error.get("statusCode"));
+      }
+      Assertions.assertEquals(before, messageCountForUser2(), "unsupported media must not send a message");
+    }
+  }
+
+  private long messageCountForUser2() {
+    try (Response response = client.target(baseUrlMessages + "?limit=1").request()
+        .header("Authorization", authHeader2).get()) {
+      Assertions.assertEquals(200, response.getStatus());
+      return response.readEntity(com.fasterxml.jackson.databind.JsonNode.class).path("totalCount").asLong();
+    }
+  }
+
+  @Test
   public void sendFromUser1ToUser2() {
     String url = baseUrlMessages;
     Map<String, Object> content = new HashMap<>();
