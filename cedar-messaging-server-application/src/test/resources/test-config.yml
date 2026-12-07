@@ -20,5 +20,3 @@ server:
         logFormat: '%h %l %u [%t] "%r" %s %b "%i{Referer}" "%i{User-Agent}" %D'
 logging:
   level: INFO
-  loggers:
-    org.metadatacenter: DEBUG
