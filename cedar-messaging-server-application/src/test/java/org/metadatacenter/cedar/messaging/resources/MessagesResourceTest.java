@@ -9,6 +9,9 @@ import org.metadatacenter.messaging.model.PersistentMessageRecipientType;
 import org.metadatacenter.messaging.model.PersistentMessageSender;
 import org.metadatacenter.messaging.model.PersistentMessageSenderProcessId;
 import org.metadatacenter.messaging.model.PersistentMessageSenderType;
+import org.metadatacenter.messaging.model.PersistentUserMessage;
+import org.metadatacenter.messaging.model.PersistentUserMessageNotificationStatus;
+import org.metadatacenter.messaging.model.PersistentUserMessageReadStatus;
 import org.metadatacenter.server.cache.user.UserSummaryCache;
 import org.metadatacenter.server.security.model.user.CedarUserSummary;
 import org.metadatacenter.util.test.TestAuthUtil;
@@ -91,7 +94,9 @@ public class MessagesResourceTest extends AbstractMessagingServerResourceTest {
 
     Entity postContent = Entity.entity(content, MediaType.APPLICATION_JSON);
     Response response = client.target(url).request().header("Authorization", authHeader1).post(postContent);
-    Assertions.assertEquals(Status.OK.getStatusCode(), response.getStatus());
+    Assertions.assertEquals(Status.CREATED.getStatusCode(), response.getStatus());
+    Assertions.assertNotNull(response.getHeaderString(HttpHeaders.LOCATION));
+    Assertions.assertNotNull(response.getHeaderString(HttpHeaders.ETAG));
     Assertions.assertEquals(MediaType.APPLICATION_JSON, response.getHeaderString(HttpHeaders.CONTENT_TYPE));
     assertSentBy(response, "user", cedarConfig.getTestUsers().getTestUser1().getId(), null);
   }
@@ -110,7 +115,7 @@ public class MessagesResourceTest extends AbstractMessagingServerResourceTest {
 
     Entity postContent = Entity.entity(content, MediaType.APPLICATION_JSON);
     Response response = client.target(url).request().header("Authorization", authHeaderAdmin).post(postContent);
-    Assertions.assertEquals(Status.OK.getStatusCode(), response.getStatus());
+    Assertions.assertEquals(Status.CREATED.getStatusCode(), response.getStatus());
     Assertions.assertEquals(MediaType.APPLICATION_JSON, response.getHeaderString(HttpHeaders.CONTENT_TYPE));
     assertSentBy(response, "user", TestAuthUtil.getAdminUser(cedarConfig).getId(), null);
   }
@@ -171,7 +176,9 @@ public class MessagesResourceTest extends AbstractMessagingServerResourceTest {
     Response created = client.target(baseUrlMessages).request()
         .header("Authorization", authHeader1)
         .post(Entity.entity(content, MediaType.APPLICATION_JSON));
-    Assertions.assertEquals(Status.OK.getStatusCode(), created.getStatus());
+    Assertions.assertEquals(Status.CREATED.getStatusCode(), created.getStatus());
+    String etag = created.getHeaderString(HttpHeaders.ETAG);
+    Assertions.assertNotNull(etag);
     Map<String, Object> message = created.readEntity(new GenericType<>() {
     });
     String messageId = (String) message.get("id");
@@ -179,6 +186,7 @@ public class MessagesResourceTest extends AbstractMessagingServerResourceTest {
     Response patched = client.target(baseUrlMessages + "/" + URLEncoder.encode(messageId, StandardCharsets.UTF_8))
         .request()
         .header("Authorization", authHeader2)
+        .header(HttpHeaders.IF_MATCH, etag)
         .method("PATCH", Entity.entity(Map.of("notificationStauts", "notified"),
             CONTENT_TYPE_APPLICATION_MERGE_PATCH_JSON));
     Assertions.assertEquals(Status.BAD_REQUEST.getStatusCode(), patched.getStatus(),
@@ -199,7 +207,8 @@ public class MessagesResourceTest extends AbstractMessagingServerResourceTest {
     Response created = client.target(baseUrlMessages).request()
         .header("Authorization", authHeader1)
         .post(Entity.entity(content, MediaType.APPLICATION_JSON));
-    Assertions.assertEquals(Status.OK.getStatusCode(), created.getStatus());
+    Assertions.assertEquals(Status.CREATED.getStatusCode(), created.getStatus());
+    String etag = created.getHeaderString(HttpHeaders.ETAG);
     Map<String, Object> message = created.readEntity(new GenericType<>() {
     });
     String messageId = (String) message.get("id");
@@ -209,6 +218,7 @@ public class MessagesResourceTest extends AbstractMessagingServerResourceTest {
     Response patched = client.target(baseUrlMessages + "/" + URLEncoder.encode(messageId, StandardCharsets.UTF_8))
         .request()
         .header("Authorization", authHeader1)
+        .header(HttpHeaders.IF_MATCH, etag)
         .method("PATCH", Entity.entity(Map.of("notificationStatus", "notified"),
             CONTENT_TYPE_APPLICATION_MERGE_PATCH_JSON));
     Assertions.assertEquals(Status.FORBIDDEN.getStatusCode(), patched.getStatus());
@@ -259,7 +269,7 @@ public class MessagesResourceTest extends AbstractMessagingServerResourceTest {
       }
       releaseTogether.countDown();
       for (Future<Integer> status : statuses) {
-        Assertions.assertEquals(Status.OK.getStatusCode(), status.get(60, TimeUnit.SECONDS),
+        Assertions.assertEquals(Status.CREATED.getStatusCode(), status.get(60, TimeUnit.SECONDS),
             "every concurrent send to a new recipient should succeed");
       }
     } finally {
@@ -286,10 +296,60 @@ public class MessagesResourceTest extends AbstractMessagingServerResourceTest {
 
     Entity postContent = Entity.entity(content, MediaType.APPLICATION_JSON);
     Response response = client.target(url).request().header("Authorization", authHeaderAdmin).post(postContent);
-    Assertions.assertEquals(Status.OK.getStatusCode(), response.getStatus());
+    Assertions.assertEquals(Status.CREATED.getStatusCode(), response.getStatus());
     Assertions.assertEquals(MediaType.APPLICATION_JSON, response.getHeaderString(HttpHeaders.CONTENT_TYPE));
     String processSender = assertSentBy(response, "process", null, "submission.NCBI");
     Assertions.assertTrue(MessageStore.processSenders("SUBMISSION_NCBI").contains(processSender), processSender);
+  }
+
+  @Test
+  public void getMessageReturnsNotFoundForbiddenAndOkWithEtag() {
+    Map<String, Object> content = Map.of(
+        "subject", "Single read test",
+        "body", "Body for GET /messages/{id}",
+        "to", Map.of(
+            "recipientType", PersistentMessageRecipientType.USER.getValue(),
+            "@id", cedarConfig.getTestUsers().getTestUser2().getId()));
+    Response created = client.target(baseUrlMessages).request()
+        .header("Authorization", authHeader1)
+        .post(Entity.entity(content, MediaType.APPLICATION_JSON));
+    Assertions.assertEquals(Status.CREATED.getStatusCode(), created.getStatus());
+    String location = created.getHeaderString(HttpHeaders.LOCATION);
+    Assertions.assertNotNull(location);
+
+    try (Response missing = client.target(baseUrlMessages + "/" + URLEncoder.encode("https://repo.metadatacenter.orgx/messages/00000000-0000-0000-0000-000000000000", StandardCharsets.UTF_8))
+        .request().header("Authorization", authHeader2).get()) {
+      Assertions.assertEquals(Status.NOT_FOUND.getStatusCode(), missing.getStatus());
+    }
+
+    try (Response forbidden = client.target(location).request()
+        .header("Authorization", authHeader1).get()) {
+      Assertions.assertEquals(Status.FORBIDDEN.getStatusCode(), forbidden.getStatus());
+    }
+
+    try (Response ok = client.target(location).request()
+        .header("Authorization", authHeader2).get()) {
+      Assertions.assertEquals(Status.OK.getStatusCode(), ok.getStatus());
+      Assertions.assertNotNull(ok.getHeaderString(HttpHeaders.ETAG));
+    }
+  }
+
+  @Test
+  public void messageRevisionReflectsReadAndNotificationStates() {
+    PersistentUserMessage pum = new PersistentUserMessage();
+    pum.setReadStatus(PersistentUserMessageReadStatus.UNREAD);
+    pum.setNotificationStatus(PersistentUserMessageNotificationStatus.NOTNOTIFIED);
+    Assertions.assertEquals(1L, MessagesResource.messageRevision(pum));
+
+    pum.setNotificationStatus(PersistentUserMessageNotificationStatus.NOTIFIED);
+    Assertions.assertEquals(2L, MessagesResource.messageRevision(pum));
+
+    pum.setReadStatus(PersistentUserMessageReadStatus.READ);
+    pum.setNotificationStatus(PersistentUserMessageNotificationStatus.NOTNOTIFIED);
+    Assertions.assertEquals(3L, MessagesResource.messageRevision(pum));
+
+    pum.setNotificationStatus(PersistentUserMessageNotificationStatus.NOTIFIED);
+    Assertions.assertEquals(4L, MessagesResource.messageRevision(pum));
   }
 
   /** Asserts who the sent message names as its sender, and returns the sender's identifier. */

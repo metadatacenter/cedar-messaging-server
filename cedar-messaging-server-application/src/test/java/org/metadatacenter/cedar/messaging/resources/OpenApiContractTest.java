@@ -20,11 +20,12 @@ class OpenApiContractTest {
     assertBody(spec, "/messages/{id}", "patch", "application/merge-patch+json",
         "MessageNotificationPatch");
 
-    assertResponse(spec, "/messages", "get", "MessagePage");
-    assertResponse(spec, "/messages", "post", "Message");
-    assertResponse(spec, "/messages/{id}", "patch", "Message");
-    assertResponse(spec, "/messages/summary", "get", "MessageSummary");
-    assertResponse(spec, "/command/mark-all-as-read", "post", "UpdatedCount");
+    assertResponse(spec, "/messages", "get", "200", "MessagePage");
+    assertResponse(spec, "/messages", "post", "201", "Message");
+    assertResponse(spec, "/messages/{id}", "get", "200", "Message");
+    assertResponse(spec, "/messages/{id}", "patch", "200", "Message");
+    assertResponse(spec, "/messages/summary", "get", "200", "MessageSummary");
+    assertResponse(spec, "/command/mark-all-as-read", "post", "200", "UpdatedCount");
 
     JsonNode requestProperties = spec.at("/components/schemas/MessageRequest/properties");
     assertTrue(requestProperties.has("@id"));
@@ -41,9 +42,9 @@ class OpenApiContractTest {
         body.path("content").path(mediaType).path("schema").path("$ref").asText());
   }
 
-  private static void assertResponse(JsonNode spec, String path, String method, String schema) {
+  private static void assertResponse(JsonNode spec, String path, String method, String status, String schema) {
     assertEquals("#/components/schemas/" + schema,
-        spec.path("paths").path(path).path(method).path("responses").path("200")
+        spec.path("paths").path(path).path(method).path("responses").path(status)
             .path("content").path("application/json").path("schema").path("$ref").asText());
   }
 

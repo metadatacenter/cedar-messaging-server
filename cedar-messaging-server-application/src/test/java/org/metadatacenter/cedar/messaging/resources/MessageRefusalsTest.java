@@ -53,10 +53,15 @@ public class MessageRefusalsTest extends AbstractMessagingServerResourceTest {
         .post(Entity.entity(content, MediaType.APPLICATION_JSON));
   }
 
-  private static Response patch(String authorization, String id, Map<String, Object> body) {
-    return client.target(baseUrlMessages + "/" + URLEncoder.encode(id, StandardCharsets.UTF_8)).request()
-        .header("Authorization", authorization)
-        .method("PATCH", Entity.entity(body, CONTENT_TYPE_APPLICATION_MERGE_PATCH_JSON));
+  private static Response patch(String authorization, String id, String ifMatch, Map<String, Object> body) {
+    jakarta.ws.rs.client.Invocation.Builder req = client
+        .target(baseUrlMessages + "/" + URLEncoder.encode(id, StandardCharsets.UTF_8))
+        .request()
+        .header("Authorization", authorization);
+    if (ifMatch != null) {
+      req.header("If-Match", ifMatch);
+    }
+    return req.method("PATCH", Entity.entity(body, CONTENT_TYPE_APPLICATION_MERGE_PATCH_JSON));
   }
 
   private static void assertStatus(Status expected, Response response) {
@@ -158,7 +163,7 @@ public class MessageRefusalsTest extends AbstractMessagingServerResourceTest {
   /** The sender a successful send answered with. */
   private static Map<String, Object> sender(Response response) {
     String body = response.readEntity(String.class);
-    Assertions.assertEquals(Status.OK.getStatusCode(), response.getStatus(), body);
+    Assertions.assertEquals(Status.CREATED.getStatusCode(), response.getStatus(), body);
     try {
       return JsonMapper.STRICT_MAPPER.convertValue(JsonMapper.STRICT_MAPPER.readTree(body).get("from"),
           new TypeReference<>() {
@@ -172,7 +177,11 @@ public class MessageRefusalsTest extends AbstractMessagingServerResourceTest {
   public void aListingByAnUnknownNotificationStatusIsABadRequest() {
     Response response = client.target(baseUrlMessages).queryParam("notification_status", "seen").request()
         .header("Authorization", authHeader1).get();
-    assertStatus(Status.BAD_REQUEST, response);
+    Assertions.assertEquals(Status.BAD_REQUEST.getStatusCode(), response.getStatus());
+    Map<String, Object> error = response.readEntity(new GenericType<>() {});
+    @SuppressWarnings("unchecked")
+    Map<String, Object> params = (Map<String, Object>) error.get("parameters");
+    Assertions.assertEquals("seen", params.get("notification_status"));
     Response notified = client.target(baseUrlMessages).queryParam("notification_status", "notified").request()
         .header("Authorization", authHeader1).get();
     assertStatus(Status.OK, notified);
@@ -180,20 +189,33 @@ public class MessageRefusalsTest extends AbstractMessagingServerResourceTest {
 
   @Test
   public void changingAMessageNobodyHasIsNotFound() {
-    assertStatus(Status.NOT_FOUND, patch(authHeader2, "no-such-message", Map.of("notificationStatus", "notified")));
+    assertStatus(Status.NOT_FOUND, patch(authHeader2, "no-such-message", "*", Map.of("notificationStatus", "notified")));
   }
 
   @Test
   public void aNotificationStatusMustBeOneOfTheKnownValues() {
     Response created = send(authHeader1, message(toUser2(), null));
-    Assertions.assertEquals(Status.OK.getStatusCode(), created.getStatus());
+    Assertions.assertEquals(Status.CREATED.getStatusCode(), created.getStatus());
+    String etag = created.getHeaderString("ETag");
+    Assertions.assertNotNull(etag);
     Map<String, Object> sent = created.readEntity(new GenericType<>() {
     });
     String id = (String) sent.get("id");
+    // Missing If-Match -> 428, stale If-Match -> 412
+    Assertions.assertEquals(428, patch(authHeader2, id, null, Map.of("notificationStatus", "notified")).getStatus());
+    Assertions.assertEquals(412, patch(authHeader2, id, "\"99\"", Map.of("notificationStatus", "notified")).getStatus());
+    // GET /messages/{id} returns same ETag
+    Response fetched = client.target(baseUrlMessages + "/" + URLEncoder.encode(id, StandardCharsets.UTF_8))
+        .request().header("Authorization", authHeader2).get();
+    Assertions.assertEquals(200, fetched.getStatus());
+    Assertions.assertEquals(etag, fetched.getHeaderString("ETag"));
+
     Map<String, Object> blank = new HashMap<>();
     blank.put("notificationStatus", null);
-    assertStatus(Status.BAD_REQUEST, patch(authHeader2, id, blank));
-    assertStatus(Status.BAD_REQUEST, patch(authHeader2, id, Map.of("notificationStatus", "seen")));
-    assertStatus(Status.OK, patch(authHeader2, id, Map.of("notificationStatus", " notified ")));
+    assertStatus(Status.BAD_REQUEST, patch(authHeader2, id, etag, blank));
+    assertStatus(Status.BAD_REQUEST, patch(authHeader2, id, etag, Map.of("notificationStatus", "seen")));
+    Response updated = patch(authHeader2, id, etag, Map.of("notificationStatus", " notified "));
+    Assertions.assertEquals(Status.OK.getStatusCode(), updated.getStatus());
+    Assertions.assertNotEquals(etag, updated.getHeaderString("ETag"));
   }
 }

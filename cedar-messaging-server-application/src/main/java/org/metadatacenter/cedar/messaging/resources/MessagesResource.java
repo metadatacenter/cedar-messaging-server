@@ -3,6 +3,7 @@ package org.metadatacenter.cedar.messaging.resources;
 import com.codahale.metrics.annotation.Timed;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
@@ -14,24 +15,31 @@ import io.dropwizard.hibernate.UnitOfWork;
 import io.dropwizard.jersey.PATCH;
 import org.metadatacenter.util.http.CedarError;
 import org.metadatacenter.config.CedarConfig;
+import org.metadatacenter.error.CedarErrorKey;
 import org.metadatacenter.exception.CedarException;
+import org.metadatacenter.http.CedarResponseStatus;
 import org.metadatacenter.messaging.dao.*;
 import org.metadatacenter.messaging.model.*;
 import org.metadatacenter.model.CedarResourceType;
 import org.metadatacenter.rest.assertion.noun.CedarParameter;
 import org.metadatacenter.rest.context.CedarRequestContext;
+import org.metadatacenter.server.RevisionPrecondition;
 import org.metadatacenter.server.cache.user.UserSummaryCache;
 import org.metadatacenter.server.security.model.auth.CedarPermission;
 import org.metadatacenter.server.security.model.user.CedarUser;
 import org.metadatacenter.server.security.model.user.CedarUserSummary;
 import org.metadatacenter.util.http.CedarResponse;
 import org.metadatacenter.util.http.PagedQuery;
+import org.metadatacenter.util.http.RevisionPreconditionParser;
 import org.slf4j.Logger;
+import org.metadatacenter.util.http.CedarUrlUtil;
 import org.slf4j.LoggerFactory;
 
 import jakarta.ws.rs.*;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import java.net.URI;
 import java.time.ZonedDateTime;
 import java.util.*;
 
@@ -84,12 +92,15 @@ public class MessagesResource extends AbstractMessagingResource {
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
   public Response getMessages(
-      @Parameter(description = "Return only messages in this notification state. Omit it for all of them.")
+      @Parameter(description = "Return only messages in this notification state. Omit it for all of them.",
+          schema = @Schema(allowableValues = {"notnotified", "notified"}))
       @QueryParam(QP_NOTIFICATION_STATUS) Optional<String> notificationStatus,
       @Parameter(description = "How many messages to return, from 1 to " + MAX_PAGE_SIZE + ". Defaults to "
-          + DEFAULT_PAGE_SIZE + ".")
+          + DEFAULT_PAGE_SIZE + ".",
+          schema = @Schema(minimum = "1", maximum = "500", defaultValue = "100"))
       @QueryParam(QP_LIMIT) Optional<Integer> limit,
-      @Parameter(description = "How many messages to skip. Defaults to 0.")
+      @Parameter(description = "How many messages to skip. Defaults to 0.",
+          schema = @Schema(minimum = "0", defaultValue = "0"))
       @QueryParam(QP_OFFSET) Optional<Integer> offset) throws CedarException {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);
@@ -102,10 +113,12 @@ public class MessagesResource extends AbstractMessagingResource {
     if (notificationStatus.isPresent()) {
       notificationStatusEnum = PersistentUserMessageNotificationStatus.forValue(notificationStatus.get());
       if (notificationStatusEnum == null) {
+        List<String> validStatuses = Arrays.stream(PersistentUserMessageNotificationStatus.values())
+            .map(PersistentUserMessageNotificationStatus::getValue)
+            .toList();
         return CedarResponse.badRequest().message("The " + QP_NOTIFICATION_STATUS + " value is invalid.")
-            .parameter("notificationStatus", notificationStatus)
-            .parameter("validNotificationStatus", PersistentUserMessageNotificationStatus.values())
-
+            .parameter(QP_NOTIFICATION_STATUS, notificationStatus.get())
+            .parameter("validNotificationStatus", validStatuses)
             .build();
       }
     }
@@ -157,6 +170,42 @@ public class MessagesResource extends AbstractMessagingResource {
     return userSummary == null ? null : userSummary.getScreenName();
   }
 
+  @GET
+  @Timed
+  @UnitOfWork
+  @Path("/{id}")
+  @Operation(summary = "Get one of the caller's messages",
+      description = "Return one message belonging to the caller, together with its strong ETag for conditional PATCH updates.")
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "The message",
+          content = @Content(schema = @Schema(ref = "#/components/schemas/Message")),
+          headers = @Header(name = "ETag", ref = "#/components/headers/ETag")),
+      @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
+      @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The message belongs to someone else"),
+      @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "No such message"),
+      @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
+  })
+  public Response getMessage(
+      @Parameter(description = "Message identifier.", required = true)
+      @PathParam(PP_ID) String id) throws CedarException {
+    CedarRequestContext c = buildRequestContext();
+    c.must(c.user()).be(LoggedIn);
+
+    PersistentUserMessage pum = userMessageDAO.findByCid(id);
+    if (pum == null) {
+      return CedarResponse.notFound().message("User message not found by id")
+          .parameter("id", id)
+          .build();
+    }
+    if (!c.getCedarUser().getId().equals(pum.getUser().getCid())) {
+      return CedarResponse.forbidden().message("You do not have permission to read this user message")
+          .build();
+    }
+
+    PersistentUserMessageExtract message = buildUserMessageExtract(c, pum);
+    return Response.ok().entity(message).header(HttpHeaders.ETAG, etagOf(pum)).build();
+  }
+
   @POST
   @Timed
   @UnitOfWork
@@ -168,8 +217,12 @@ public class MessagesResource extends AbstractMessagingResource {
       content = @Content(mediaType = MediaType.APPLICATION_JSON,
           schema = @Schema(ref = "#/components/schemas/MessageRequest")))
   @ApiResponses({
-      @ApiResponse(responseCode = "200", description = "The message as stored",
-          content = @Content(schema = @Schema(ref = "#/components/schemas/Message"))),
+      @ApiResponse(responseCode = "201", description = "The message as stored",
+          content = @Content(schema = @Schema(ref = "#/components/schemas/Message")),
+          headers = {
+              @Header(name = "Location", ref = "#/components/headers/Location"),
+              @Header(name = "ETag", ref = "#/components/headers/ETag")
+          }),
       @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)),
           description = "A null or invalid request, no recipient, an unsupported recipient type, or an unknown process sender"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
@@ -271,7 +324,8 @@ public class MessagesResource extends AbstractMessagingResource {
     userMessageDAO.create(persistentUserMessage);
 
     PersistentUserMessageExtract pume = buildUserMessageExtract(c, persistentUserMessage);
-    return Response.ok().entity(pume).build();
+    URI location = uriInfo.getAbsolutePathBuilder().path(CedarUrlUtil.urlEncode(newUserMessageId)).build();
+    return Response.created(location).entity(pume).header(HttpHeaders.ETAG, etagOf(persistentUserMessage)).build();
   }
 
   @PATCH
@@ -281,17 +335,23 @@ public class MessagesResource extends AbstractMessagingResource {
   @Consumes(CONTENT_TYPE_APPLICATION_MERGE_PATCH_JSON)
   @Operation(summary = "Update a message's notification state",
       description = "Change the notification state of one of the caller's own messages, as a JSON "
-          + "merge patch carrying `notificationStatus`. Nothing else about a message can be changed.")
+          + "merge patch carrying `notificationStatus`. Nothing else about a message can be changed. "
+          + "Requires the current ETag from GET /messages/{id} or POST /messages in If-Match.",
+      parameters = @Parameter(ref = "#/components/parameters/IfMatch"))
   @RequestBody(description = "The new notification state", required = true,
       content = @Content(mediaType = CONTENT_TYPE_APPLICATION_MERGE_PATCH_JSON,
           schema = @Schema(ref = "#/components/schemas/MessageNotificationPatch")))
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "The message as updated",
-          content = @Content(schema = @Schema(ref = "#/components/schemas/Message"))),
+          content = @Content(schema = @Schema(ref = "#/components/schemas/Message")),
+          headers = @Header(name = "ETag", ref = "#/components/headers/ETag")),
       @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The notification status is missing or not one of the accepted values"),
       @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Unauthorized"),
       @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The message belongs to someone else"),
       @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "No such message"),
+      @ApiResponse(responseCode = "412", ref = "#/components/responses/PreconditionFailed"),
+      @ApiResponse(responseCode = "415", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "The request Content-Type is not application/merge-patch+json"),
+      @ApiResponse(responseCode = "428", ref = "#/components/responses/PreconditionRequired"),
       @ApiResponse(responseCode = "500", content = @Content(schema = @Schema(implementation = CedarError.class)), description = "Internal server error")
   })
   public Response patchMessage(
@@ -311,6 +371,25 @@ public class MessagesResource extends AbstractMessagingResource {
       // Forbidden, not unauthorized: the caller is identified and simply does not own this message.
       // A 401 tells them to authenticate again, which cannot help and hides the real answer.
       return CedarResponse.forbidden().message("You do not have permission to modify this user message")
+          .build();
+    }
+
+    String ifMatch = c.getIfMatchHeader();
+    if (RevisionPreconditionParser.isAbsent(ifMatch)) {
+      return CedarResponse.preconditionRequired()
+          .id(id)
+          .errorKey(CedarErrorKey.ARTIFACT_PRECONDITION_REQUIRED)
+          .message("Updating a message requires the current ETag in If-Match")
+          .build();
+    }
+    long currentRevision = messageRevision(pum);
+    RevisionPrecondition precondition = RevisionPreconditionParser.parse(ifMatch);
+    if (!precondition.matches(currentRevision)) {
+      return CedarResponse.status(CedarResponseStatus.PRECONDITION_FAILED)
+          .id(id)
+          .errorKey(CedarErrorKey.ARTIFACT_HAS_MOVED_ON)
+          .message("The message has changed since it was read")
+          .parameter("currentETag", RevisionPreconditionParser.format(currentRevision))
           .build();
     }
 
@@ -334,7 +413,17 @@ public class MessagesResource extends AbstractMessagingResource {
     pum = userMessageDAO.update(pum);
 
     PersistentUserMessageExtract message = buildUserMessageExtract(c, pum);
-    return Response.ok().entity(message).build();
+    return Response.ok().entity(message).header(HttpHeaders.ETAG, etagOf(pum)).build();
+  }
+
+  static long messageRevision(PersistentUserMessage pum) {
+    long readBit = pum.getReadStatus() == PersistentUserMessageReadStatus.READ ? 2L : 0L;
+    long notifiedBit = pum.getNotificationStatus() == PersistentUserMessageNotificationStatus.NOTIFIED ? 1L : 0L;
+    return 1L + readBit + notifiedBit;
+  }
+
+  static String etagOf(PersistentUserMessage pum) {
+    return RevisionPreconditionParser.format(messageRevision(pum));
   }
 
 }

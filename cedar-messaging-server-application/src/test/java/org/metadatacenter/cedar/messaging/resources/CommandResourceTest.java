@@ -39,7 +39,7 @@ public class CommandResourceTest extends AbstractMessagingServerResourceTest {
     Response response = client.target(baseUrlMessages).request()
         .header("Authorization", authHeader1)
         .post(Entity.entity(content, MediaType.APPLICATION_JSON));
-    Assertions.assertEquals(Status.OK.getStatusCode(), response.getStatus());
+    Assertions.assertEquals(Status.CREATED.getStatusCode(), response.getStatus());
   }
 
   private long unreadCountForUser2() {
@@ -108,7 +108,7 @@ public class CommandResourceTest extends AbstractMessagingServerResourceTest {
     Response sent = client.target(baseUrlMessages).request()
         .header("Authorization", authHeader2)
         .post(Entity.entity(content, MediaType.APPLICATION_JSON));
-    Assertions.assertEquals(Status.OK.getStatusCode(), sent.getStatus());
+    Assertions.assertEquals(Status.CREATED.getStatusCode(), sent.getStatus());
 
     Response beforeSummary = client.target(baseUrlSummary).request()
         .header("Authorization", authHeader1)

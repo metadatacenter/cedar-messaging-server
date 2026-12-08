@@ -124,7 +124,7 @@ components:
       additionalProperties: false
     MessageSummary:
       type: object
-      required: [total, unread, notnotified]
+      required: [total, unread, notNotified]
       properties:
         total:
           type: integer
@@ -132,17 +132,17 @@ components:
         unread:
           type: integer
           format: int64
-        notnotified:
+        notNotified:
           type: integer
           format: int64
       additionalProperties: false
     MessagePage:
       type: object
       description: >-
-        One page of the caller's messages. total, unread and notnotified count all of the caller's
+        One page of the caller's messages. total, unread and notNotified count all of the caller's
         messages, as the summary does; totalCount counts the messages the listing's filter admits,
         which is what the page walks.
-      required: [total, unread, notnotified, messages, request, totalCount, currentOffset, paging]
+      required: [total, unread, notNotified, messages, request, totalCount, currentOffset, paging]
       properties:
         total:
           type: integer
@@ -150,7 +150,7 @@ components:
         unread:
           type: integer
           format: int64
-        notnotified:
+        notNotified:
           type: integer
           format: int64
         messages:
@@ -195,6 +195,39 @@ components:
           type: integer
           format: int32
       additionalProperties: false
+  headers:
+    ETag:
+      description: Strong entity tag representing the current state revision of the message.
+      schema:
+        type: string
+        example: '"1"'
+    Location:
+      description: URI of the newly created message resource.
+      schema:
+        type: string
+        format: uri
+  parameters:
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Strong ETag returned by GET /messages/{id} or POST /messages, or * to match any existing revision.
+      schema:
+        type: string
+        example: '"1"'
+  responses:
+    PreconditionFailed:
+      description: The If-Match validator did not match the current message revision.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CedarError'
+    PreconditionRequired:
+      description: An If-Match header carrying the current ETag is required.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CedarError'
   securitySchemes:
     api_key:
       type: apiKey
