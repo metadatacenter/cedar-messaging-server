@@ -201,8 +201,9 @@ public class MessageRefusalsTest extends AbstractMessagingServerResourceTest {
     Map<String, Object> sent = created.readEntity(new GenericType<>() {
     });
     String id = (String) sent.get("id");
-    // Missing If-Match -> 428, stale If-Match -> 412
+    // Missing or blank If-Match -> 428, stale If-Match -> 412
     Assertions.assertEquals(428, patch(authHeader2, id, null, Map.of("notificationStatus", "notified")).getStatus());
+    Assertions.assertEquals(428, patch(authHeader2, id, " ", Map.of("notificationStatus", "notified")).getStatus());
     Assertions.assertEquals(412, patch(authHeader2, id, "\"99\"", Map.of("notificationStatus", "notified")).getStatus());
     // GET /messages/{id} returns same ETag
     Response fetched = client.target(baseUrlMessages + "/" + URLEncoder.encode(id, StandardCharsets.UTF_8))

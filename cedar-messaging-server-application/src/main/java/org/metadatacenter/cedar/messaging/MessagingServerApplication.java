@@ -49,7 +49,7 @@ public class MessagingServerApplication extends CedarMicroserviceApplication<Mes
   }
 
   /** A service an earlier initialization step builds, or a failure naming the step that did not run. */
-  private static <T> T built(@Nullable T service, String name, String step) {
+  static <T> T built(@Nullable T service, String name, String step) {
     if (service == null) {
       throw new IllegalStateException("The messaging server's " + name + " is built in " + step
           + ", which runs first");

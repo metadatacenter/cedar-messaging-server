@@ -398,11 +398,9 @@ public class MessagesResource extends AbstractMessagingResource {
         .mustHaveOnly("notificationStatus")
         .get("notificationStatus");
 
-    String notificationStatusV = null;
-    // A parameter that is not empty has a value.
-    String notificationStatusValue = notificationStatus.stringValue();
-    if (!notificationStatus.isEmpty() && notificationStatusValue != null) {
-      notificationStatusV = notificationStatusValue.trim();
+    String notificationStatusV = notificationStatus.isEmpty() ? null : notificationStatus.stringValue();
+    if (notificationStatusV != null) {
+      notificationStatusV = notificationStatusV.trim();
     }
 
     PersistentUserMessageNotificationStatus ns = PersistentUserMessageNotificationStatus.forValue(notificationStatusV);
