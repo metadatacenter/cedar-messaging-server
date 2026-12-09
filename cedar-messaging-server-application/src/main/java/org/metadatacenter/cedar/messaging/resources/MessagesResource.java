@@ -124,7 +124,7 @@ public class MessagesResource extends AbstractMessagingResource {
       }
     }
 
-    String currentUserId = c.getCedarUser().getId();
+    String currentUserId = c.requireCedarUser().getId();
 
     List<PersistentUserMessage> list = userMessageDAO.listForUser(currentUserId, notificationStatusEnum, null,
         page.getLimit(), page.getOffset());
@@ -198,7 +198,7 @@ public class MessagesResource extends AbstractMessagingResource {
           .parameter("id", id)
           .build();
     }
-    if (!c.getCedarUser().getId().equals(pum.getUser().getCid())) {
+    if (!c.requireCedarUser().getId().equals(pum.getUser().getCid())) {
       return CedarResponse.forbidden().message("You do not have permission to read this user message")
           .build();
     }
@@ -276,7 +276,7 @@ public class MessagesResource extends AbstractMessagingResource {
       // The sender is the caller, so their id is already in hand. Asking the cache for it returned a
       // summary whose id is the id that was passed in, and dereferencing that answer failed the send
       // outright whenever the user server could not be reached — for a value the request already had.
-      String senderCid = c.getCedarUser().getId();
+      String senderCid = c.requireCedarUser().getId();
       persistentMessageSender = messageSenderDAO.findOrCreateByCid(senderCid, PersistentMessageSenderType.USER);
     } else {
       // Sender is specified, it must be a process
@@ -291,7 +291,7 @@ public class MessagesResource extends AbstractMessagingResource {
           return CedarResponse.badRequest().message("Unknown process id").build();
         }
         // The request must come from a user with permission
-        CedarUser currentCedarUser = c.getCedarUser();
+        CedarUser currentCedarUser = c.requireCedarUser();
         if (!currentCedarUser.has(CedarPermission.SEND_PROCESS_MESSAGE)) {
           return CedarResponse.forbidden().message("You do not have permission to send a message in the name of " +
               "a process").build();
@@ -368,7 +368,7 @@ public class MessagesResource extends AbstractMessagingResource {
           .build();
     }
 
-    if (!c.getCedarUser().getId().equals(pum.getUser().getCid())) {
+    if (!c.requireCedarUser().getId().equals(pum.getUser().getCid())) {
       // Forbidden, not unauthorized: the caller is identified and simply does not own this message.
       // A 401 tells them to authenticate again, which cannot help and hides the real answer.
       return CedarResponse.forbidden().message("You do not have permission to modify this user message")
@@ -376,7 +376,7 @@ public class MessagesResource extends AbstractMessagingResource {
     }
 
     String ifMatch = c.getIfMatchHeader();
-    if (RevisionPreconditionParser.isAbsent(ifMatch)) {
+    if (ifMatch == null || RevisionPreconditionParser.isAbsent(ifMatch)) {
       return CedarResponse.preconditionRequired()
           .id(id)
           .errorKey(CedarErrorKey.ARTIFACT_PRECONDITION_REQUIRED)
@@ -399,9 +399,10 @@ public class MessagesResource extends AbstractMessagingResource {
         .get("notificationStatus");
 
     String notificationStatusV = null;
-    if (!notificationStatus.isEmpty()) {
-      notificationStatusV = notificationStatus.stringValue();
-      notificationStatusV = notificationStatusV.trim();
+    // A parameter that is not empty has a value.
+    String notificationStatusValue = notificationStatus.stringValue();
+    if (!notificationStatus.isEmpty() && notificationStatusValue != null) {
+      notificationStatusV = notificationStatusValue.trim();
     }
 
     PersistentUserMessageNotificationStatus ns = PersistentUserMessageNotificationStatus.forValue(notificationStatusV);
