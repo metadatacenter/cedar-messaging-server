@@ -27,31 +27,16 @@ public class PersistentMessageSenderExtract {
     return id;
   }
 
-  public void setId(String id) {
-    this.id = id;
-  }
-
   public PersistentMessageSenderType getSenderType() {
     return senderType;
-  }
-
-  public void setSenderType(PersistentMessageSenderType senderType) {
-    this.senderType = senderType;
   }
 
   public PersistentMessageSenderProcessId getProcessId() {
     return processId;
   }
 
-  public void setProcessId(PersistentMessageSenderProcessId processId) {
-    this.processId = processId;
-  }
-
   public @Nullable String getScreenName() {
     return screenName;
   }
 
-  public void setScreenName(@Nullable String screenName) {
-    this.screenName = screenName;
-  }
 }

@@ -29,55 +29,28 @@ public class PersistentUserMessageExtract {
     return id;
   }
 
-  public void setId(String id) {
-    this.id = id;
-  }
-
   public PersistentUserMessageReadStatus getReadStatus() {
     return readStatus;
-  }
-
-  public void setReadStatus(PersistentUserMessageReadStatus readStatus) {
-    this.readStatus = readStatus;
   }
 
   public PersistentUserMessageNotificationStatus getNotificationStatus() {
     return notificationStatus;
   }
 
-  public void setNotificationStatus(PersistentUserMessageNotificationStatus notificationStatus) {
-    this.notificationStatus = notificationStatus;
-  }
-
   public @Nullable String getSubject() {
     return subject;
-  }
-
-  public void setSubject(@Nullable String subject) {
-    this.subject = subject;
   }
 
   public @Nullable String getBody() {
     return body;
   }
 
-  public void setBody(@Nullable String body) {
-    this.body = body;
-  }
-
   public String getCreationDate() {
     return creationDate;
-  }
-
-  public void setCreationDate(String creationDate) {
-    this.creationDate = creationDate;
   }
 
   public PersistentMessageSenderExtract getFrom() {
     return from;
   }
 
-  public void setFrom(PersistentMessageSenderExtract from) {
-    this.from = from;
-  }
 }
