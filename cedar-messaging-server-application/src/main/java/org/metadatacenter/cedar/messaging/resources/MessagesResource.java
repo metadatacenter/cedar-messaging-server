@@ -1,5 +1,6 @@
 package org.metadatacenter.cedar.messaging.resources;
 
+import org.jspecify.annotations.Nullable;
 import com.codahale.metrics.annotation.Timed;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -162,7 +163,7 @@ public class MessagesResource extends AbstractMessagingResource {
    * <p>
    * Package-private so a test can ask it about a sender the cache has never held.
    */
-  static String senderScreenName(PersistentMessageSender sender) {
+  static @Nullable String senderScreenName(@Nullable PersistentMessageSender sender) {
     if (sender == null || sender.getSenderType() != PersistentMessageSenderType.USER) {
       return null;
     }

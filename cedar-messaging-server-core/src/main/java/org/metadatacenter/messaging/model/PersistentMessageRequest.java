@@ -1,59 +1,60 @@
 package org.metadatacenter.messaging.model;
 
+import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 public class PersistentMessageRequest {
 
   @JsonProperty("@id")
-  private String id;
+  private @Nullable String id;
 
-  private String subject;
+  private @Nullable String subject;
 
-  private String body;
+  private @Nullable String body;
 
   @JsonProperty("to")
-  private PersistentMessageRecipient recipient;
+  private @Nullable PersistentMessageRecipient recipient;
 
   @JsonProperty("from")
-  private PersistentMessageSender sender;
+  private @Nullable PersistentMessageSender sender;
 
-  public String getId() {
+  public @Nullable String getId() {
     return id;
   }
 
-  public void setId(String id) {
+  public void setId(@Nullable String id) {
     this.id = id;
   }
 
-  public String getSubject() {
+  public @Nullable String getSubject() {
     return subject;
   }
 
-  public void setSubject(String subject) {
+  public void setSubject(@Nullable String subject) {
     this.subject = subject;
   }
 
-  public String getBody() {
+  public @Nullable String getBody() {
     return body;
   }
 
-  public void setBody(String body) {
+  public void setBody(@Nullable String body) {
     this.body = body;
   }
 
-  public PersistentMessageRecipient getRecipient() {
+  public @Nullable PersistentMessageRecipient getRecipient() {
     return recipient;
   }
 
-  public void setRecipient(PersistentMessageRecipient recipient) {
+  public void setRecipient(@Nullable PersistentMessageRecipient recipient) {
     this.recipient = recipient;
   }
 
-  public PersistentMessageSender getSender() {
+  public @Nullable PersistentMessageSender getSender() {
     return sender;
   }
 
-  public void setSender(PersistentMessageSender sender) {
+  public void setSender(@Nullable PersistentMessageSender sender) {
     this.sender = sender;
   }
 }

@@ -1,5 +1,6 @@
 package org.metadatacenter.messaging.model;
 
+import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
@@ -26,14 +27,14 @@ public class PersistentMessage {
 
   @Lob
   @Column(length = 1024)
-  private String subject;
+  private @Nullable String subject;
 
   @Lob
-  private String body;
+  private @Nullable String body;
 
   private ZonedDateTime creationDate;
 
-  private ZonedDateTime expirationDate;
+  private @Nullable ZonedDateTime expirationDate;
 
   @ManyToOne(optional = false, fetch = FetchType.LAZY)
   @Fetch(FetchMode.JOIN)
@@ -76,19 +77,19 @@ public class PersistentMessage {
     return id;
   }
 
-  public String getSubject() {
+  public @Nullable String getSubject() {
     return subject;
   }
 
-  public void setSubject(String subject) {
+  public void setSubject(@Nullable String subject) {
     this.subject = subject;
   }
 
-  public String getBody() {
+  public @Nullable String getBody() {
     return body;
   }
 
-  public void setBody(String body) {
+  public void setBody(@Nullable String body) {
     this.body = body;
   }
 
@@ -100,11 +101,11 @@ public class PersistentMessage {
     this.creationDate = creationDate;
   }
 
-  public ZonedDateTime getExpirationDate() {
+  public @Nullable ZonedDateTime getExpirationDate() {
     return expirationDate;
   }
 
-  public void setExpirationDate(ZonedDateTime expirationDate) {
+  public void setExpirationDate(@Nullable ZonedDateTime expirationDate) {
     this.expirationDate = expirationDate;
   }
 

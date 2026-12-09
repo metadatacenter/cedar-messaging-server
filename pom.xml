@@ -24,6 +24,13 @@
     <tag>HEAD</tag>
   </scm>
 
+  <properties>
+    <!-- The opt-in -Pnullaway profile checks every package of the server, with JSpecify @Nullable
+         marking every value that may be absent. The microservice libraries' packages are listed too.
+         They are annotated the same way, so the server can rely on what their declarations say. -->
+    <nullaway.annotated.packages>org.metadatacenter.cedar.messaging,org.metadatacenter.messaging,${nullaway.microservice.libraries.packages}</nullaway.annotated.packages>
+  </properties>
+
   <modules>
     <module>cedar-messaging-server-core</module>
     <module>cedar-messaging-server-application</module>

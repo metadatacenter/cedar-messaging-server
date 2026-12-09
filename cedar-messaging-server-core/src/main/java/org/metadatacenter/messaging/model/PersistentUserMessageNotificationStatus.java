@@ -1,5 +1,6 @@
 package org.metadatacenter.messaging.model;
 
+import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
@@ -20,7 +21,7 @@ public enum PersistentUserMessageNotificationStatus {
   }
 
   @JsonCreator
-  public static PersistentUserMessageNotificationStatus forValue(String value) {
+  public static @Nullable PersistentUserMessageNotificationStatus forValue(@Nullable String value) {
     for (PersistentUserMessageNotificationStatus t : values()) {
       if (t.getValue().equals(value)) {
         return t;

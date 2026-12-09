@@ -1,5 +1,6 @@
 package org.metadatacenter.messaging.dao;
 
+import org.jspecify.annotations.Nullable;
 import io.dropwizard.hibernate.AbstractDAO;
 import org.hibernate.SessionFactory;
 import org.hibernate.query.Query;
@@ -79,8 +80,8 @@ public class PersistentUserMessageDAO extends AbstractDAO<PersistentUserMessage>
     return listForUser(userId, null, readStatus);
   }
 
-  public List<PersistentUserMessage> listForUser(String userId, PersistentUserMessageNotificationStatus
-      notificationStatus, PersistentUserMessageReadStatus readStatus) {
+  public List<PersistentUserMessage> listForUser(String userId, @Nullable PersistentUserMessageNotificationStatus
+      notificationStatus, @Nullable PersistentUserMessageReadStatus readStatus) {
     return listForUser(userId, notificationStatus, readStatus, null, 0);
   }
 
@@ -89,8 +90,8 @@ public class PersistentUserMessageDAO extends AbstractDAO<PersistentUserMessage>
    * their identity, so consecutive pages neither repeat nor skip one. A null {@code limit} returns
    * every message from {@code offset} on.
    */
-  public List<PersistentUserMessage> listForUser(String userId, PersistentUserMessageNotificationStatus
-      notificationStatus, PersistentUserMessageReadStatus readStatus, Integer limit, int offset) {
+  public List<PersistentUserMessage> listForUser(String userId, @Nullable PersistentUserMessageNotificationStatus
+      notificationStatus, @Nullable PersistentUserMessageReadStatus readStatus, @Nullable Integer limit, int offset) {
     CriteriaBuilder builder = currentSession().getCriteriaBuilder();
     CriteriaQuery<PersistentUserMessage> query = builder.createQuery(PersistentUserMessage.class);
     Root<PersistentUserMessage> rootUserMessage = query.from(PersistentUserMessage.class);
@@ -108,8 +109,8 @@ public class PersistentUserMessageDAO extends AbstractDAO<PersistentUserMessage>
   }
 
   /** How many of a user's messages {@link #listForUser} would page through for the same filter. */
-  public long countForUser(String userId, PersistentUserMessageNotificationStatus notificationStatus,
-                           PersistentUserMessageReadStatus readStatus) {
+  public long countForUser(String userId, @Nullable PersistentUserMessageNotificationStatus notificationStatus,
+                           @Nullable PersistentUserMessageReadStatus readStatus) {
     CriteriaBuilder builder = currentSession().getCriteriaBuilder();
     CriteriaQuery<Long> countCriteria = builder.createQuery(Long.class);
     Root<PersistentUserMessage> countRoot = countCriteria.from(PersistentUserMessage.class);
@@ -122,8 +123,8 @@ public class PersistentUserMessageDAO extends AbstractDAO<PersistentUserMessage>
   private static Predicate[] userMessagePredicates(CriteriaBuilder builder, Root<PersistentUserMessage> root,
                                                    Join<PersistentUserMessage, PersistentUser> userJoin,
                                                    String userId,
-                                                   PersistentUserMessageNotificationStatus notificationStatus,
-                                                   PersistentUserMessageReadStatus readStatus) {
+                                                   @Nullable PersistentUserMessageNotificationStatus notificationStatus,
+                                                   @Nullable PersistentUserMessageReadStatus readStatus) {
     List<Predicate> andPredicates = new ArrayList<>();
     andPredicates.add(builder.equal(userJoin.get("cid"), userId));
     if (notificationStatus != null) {

@@ -1,5 +1,6 @@
 package org.metadatacenter.messaging.model;
 
+import org.jspecify.annotations.Nullable;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
@@ -9,19 +10,19 @@ public enum PersistentMessageSenderProcessId {
   SUBMISSION_IMMPORT("submission.IMMPORT"),
   SUBMISSION_NCBI("submission.NCBI");
 
-  private final String value;
+  private final @Nullable String value;
 
-  PersistentMessageSenderProcessId(String value) {
+  PersistentMessageSenderProcessId(@Nullable String value) {
     this.value = value;
   }
 
   @JsonValue
-  public String getValue() {
+  public @Nullable String getValue() {
     return value;
   }
 
   @JsonCreator
-  public static PersistentMessageSenderProcessId forValue(String value) {
+  public static @Nullable PersistentMessageSenderProcessId forValue(@Nullable String value) {
     if (value == null) {
       return NONE;
     }
