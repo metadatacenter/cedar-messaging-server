@@ -57,7 +57,7 @@ public class MessagesPagingTest extends AbstractMessagingServerResourceTest {
     assertEquals(7, page.get("totalCount").asLong());
     assertEquals(7, page.get("total").asLong());
     assertEquals(7, page.get("unread").asLong());
-    assertEquals(7, page.get("notnotified").asLong());
+    assertEquals(7, page.get("notNotified").asLong());
     assertEquals(0, page.get("currentOffset").asLong());
     assertEquals(3, page.get("request").get("limit").asInt());
     assertEquals(0, page.get("request").get("offset").asInt());
@@ -110,7 +110,7 @@ public class MessagesPagingTest extends AbstractMessagingServerResourceTest {
 
     assertEquals(4, page.get("totalCount").asLong());
     assertEquals(6, page.get("total").asLong(), "total still counts every message, as the summary does");
-    assertEquals(4, page.get("notnotified").asLong());
+    assertEquals(4, page.get("notNotified").asLong());
     String next = page.get("paging").get("next").asText();
     assertEquals("notnotified", param(next, "notification_status"));
     assertEquals(1, get(pathOf(next)).get("messages").size());
@@ -171,13 +171,13 @@ public class MessagesPagingTest extends AbstractMessagingServerResourceTest {
       content.put("to", to);
       Response response = client.target(baseUrlMessages).request().header("Authorization", authHeaderAdmin)
           .post(Entity.entity(content, MediaType.APPLICATION_JSON));
-      assertEquals(200, response.getStatus(), response.readEntity(String.class));
+      assertEquals(201, response.getStatus(), response.readEntity(String.class));
     }
   }
 
   private static void markNotified(String id) {
     Response response = client.target(baseUrlMessages + "/" + java.net.URLEncoder.encode(id, StandardCharsets.UTF_8))
-        .request().header("Authorization", authHeader2)
+        .request().header("Authorization", authHeader2).header("If-Match", "*")
         .method("PATCH", Entity.entity(Map.of("notificationStatus", "notified"), CONTENT_TYPE_APPLICATION_MERGE_PATCH_JSON));
     assertEquals(200, response.getStatus(), response.readEntity(String.class));
   }

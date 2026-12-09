@@ -9,7 +9,7 @@ info:
     Every endpoint acts on the caller's own messages. Sending in a process's name is the one thing
     here that needs a permission beyond being logged in.
   title: CEDAR Messaging Server API
-  version: 3.0.1
+  version: 3.0.2
 paths:
   /:
     get:
@@ -263,18 +263,26 @@ paths:
         name: notification_status
         schema:
           type: string
+          enum:
+          - notnotified
+          - notified
       - description: "How many messages to return, from 1 to 500. Defaults to 100."
         in: query
         name: limit
         schema:
           type: integer
           format: int32
+          default: 100
+          maximum: 500
+          minimum: 1
       - description: How many messages to skip. Defaults to 0.
         in: query
         name: offset
         schema:
           type: integer
           format: int32
+          default: 0
+          minimum: 0
       responses:
         "200":
           content:
@@ -321,12 +329,19 @@ paths:
         description: The message and its recipient
         required: true
       responses:
-        "200":
+        "201":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Message"
           description: The message as stored
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+              style: simple
+            Location:
+              $ref: "#/components/headers/Location"
+              style: simple
         "400":
           content:
             application/json:
@@ -400,11 +415,10 @@ paths:
       tags:
       - Messages
   /messages/{id}:
-    patch:
-      description: "Change the notification state of one of the caller's own messages,\
-        \ as a JSON merge patch carrying `notificationStatus`. Nothing else about\
-        \ a message can be changed."
-      operationId: patchMessage
+    get:
+      description: "Return one message belonging to the caller, together with its\
+        \ strong ETag for conditional PATCH updates."
+      operationId: getMessage
       parameters:
       - description: Message identifier.
         in: path
@@ -412,27 +426,17 @@ paths:
         required: true
         schema:
           type: string
-      requestBody:
-        content:
-          application/merge-patch+json:
-            schema:
-              $ref: "#/components/schemas/MessageNotificationPatch"
-        description: The new notification state
-        required: true
       responses:
         "200":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Message"
-          description: The message as updated
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CedarError"
-          description: The notification status is missing or not one of the accepted
-            values
+          description: The message
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+              style: simple
         "401":
           content:
             application/json:
@@ -459,10 +463,123 @@ paths:
           description: Internal server error
       security:
       - api_key: []
+      summary: Get one of the caller's messages
+      tags:
+      - Messages
+    patch:
+      description: "Change the notification state of one of the caller's own messages,\
+        \ as a JSON merge patch carrying `notificationStatus`. Nothing else about\
+        \ a message can be changed. Requires the current ETag from GET /messages/{id}\
+        \ or POST /messages in If-Match."
+      operationId: patchMessage
+      parameters:
+      - $ref: "#/components/parameters/IfMatch"
+      - description: Message identifier.
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/MessageNotificationPatch"
+        description: The new notification state
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+          description: The message as updated
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+              style: simple
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The notification status is missing or not one of the accepted
+            values
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Unauthorized
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The message belongs to someone else
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: No such message
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "415":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: The request Content-Type is not application/merge-patch+json
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CedarError"
+          description: Internal server error
+      security:
+      - api_key: []
       summary: Update a message's notification state
       tags:
       - Messages
 components:
+  headers:
+    ETag:
+      description: Strong entity tag representing the current state revision of the
+        message.
+      schema:
+        type: string
+        example: '"1"'
+    Location:
+      description: URI of the newly created message resource.
+      schema:
+        type: string
+        format: uri
+  parameters:
+    IfMatch:
+      description: "Strong ETag returned by GET /messages/{id} or POST /messages,\
+        \ or * to match any existing revision."
+      in: header
+      name: If-Match
+      required: true
+      schema:
+        type: string
+        example: '"1"'
+  responses:
+    PreconditionFailed:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/CedarError"
+      description: The If-Match validator did not match the current message revision.
+    PreconditionRequired:
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/CedarError"
+      description: An If-Match header carrying the current ETag is required.
   schemas:
     CedarError:
       type: object
@@ -729,7 +846,7 @@ components:
     MessagePage:
       type: object
       additionalProperties: false
-      description: "One page of the caller's messages. total, unread and notnotified\
+      description: "One page of the caller's messages. total, unread and notNotified\
         \ count all of the caller's messages, as the summary does; totalCount counts\
         \ the messages the listing's filter admits, which is what the page walks."
       properties:
@@ -741,7 +858,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Message"
-        notnotified:
+        notNotified:
           type: integer
           format: int64
         paging:
@@ -765,7 +882,7 @@ components:
       required:
       - currentOffset
       - messages
-      - notnotified
+      - notNotified
       - paging
       - request
       - total
@@ -868,7 +985,7 @@ components:
       type: object
       additionalProperties: false
       properties:
-        notnotified:
+        notNotified:
           type: integer
           format: int64
         total:
@@ -878,7 +995,7 @@ components:
           type: integer
           format: int64
       required:
-      - notnotified
+      - notNotified
       - total
       - unread
     UpdatedCount:

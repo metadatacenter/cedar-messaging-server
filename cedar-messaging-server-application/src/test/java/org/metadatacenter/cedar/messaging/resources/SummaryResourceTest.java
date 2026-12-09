@@ -83,7 +83,8 @@ public class SummaryResourceTest extends AbstractMessagingServerResourceTest {
     Response created = client.target(baseUrlMessages).request()
         .header("Authorization", authHeader1)
         .post(Entity.entity(content, MediaType.APPLICATION_JSON));
-    Assertions.assertEquals(Status.OK.getStatusCode(), created.getStatus());
+    Assertions.assertEquals(Status.CREATED.getStatusCode(), created.getStatus());
+    String etag = created.getHeaderString(HttpHeaders.ETAG);
     Map<String, Object> message = created.readEntity(new GenericType<>() {
     });
     String messageId = (String) message.get("id");
@@ -92,6 +93,7 @@ public class SummaryResourceTest extends AbstractMessagingServerResourceTest {
     Response patched = client.target(baseUrlMessages + "/" + URLEncoder.encode(messageId, StandardCharsets.UTF_8))
         .request()
         .header("Authorization", authHeader2)
+        .header(HttpHeaders.IF_MATCH, etag)
         .method("PATCH", Entity.entity(Map.of("notificationStatus", "notified"),
             CONTENT_TYPE_APPLICATION_MERGE_PATCH_JSON));
     Assertions.assertEquals(Status.OK.getStatusCode(), patched.getStatus());
@@ -110,7 +112,7 @@ public class SummaryResourceTest extends AbstractMessagingServerResourceTest {
     Assertions.assertTrue(summary.size() == 3, "Three keys in summary");
     Assertions.assertTrue(summary.containsKey("total"), "Total is present");
     Assertions.assertTrue(summary.containsKey("unread"), "Unread is present");
-    Assertions.assertTrue(summary.containsKey("notnotified"), "Notnotified is present");
+    Assertions.assertTrue(summary.containsKey("notNotified"), "NotNotified is present");
 
   }
 }

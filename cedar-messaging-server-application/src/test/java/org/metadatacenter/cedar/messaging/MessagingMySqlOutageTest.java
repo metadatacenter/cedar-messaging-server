@@ -95,7 +95,7 @@ public class MessagingMySqlOutageTest {
       UserSummaryCache.getInstance().put(summary);
     }
     HttpResponse<String> sent = send(SENT_BEFORE);
-    Assertions.assertEquals(200, sent.statusCode(), sent.body());
+    Assertions.assertEquals(201, sent.statusCode(), sent.body());
     databaseProxy.failConnections();
   }
 

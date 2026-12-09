@@ -62,7 +62,7 @@ public class SummaryResource extends AbstractMessagingResource {
     Map<String, Object> map = new HashMap<>();
     map.put("total", userMessageDAO.getTotalCountForUser(c.getCedarUser().getId()));
     map.put("unread", userMessageDAO.getUnreadCountForUser(c.getCedarUser().getId()));
-    map.put("notnotified", userMessageDAO.getNotNotifiedCountForUser(c.getCedarUser().getId()));
+    map.put("notNotified", userMessageDAO.getNotNotifiedCountForUser(c.getCedarUser().getId()));
 
     return Response.ok().entity(map).build();
   }
