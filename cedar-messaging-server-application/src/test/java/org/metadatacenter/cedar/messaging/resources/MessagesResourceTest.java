@@ -141,11 +141,6 @@ public class MessagesResourceTest extends AbstractMessagingServerResourceTest {
   }
 
   /**
-   * Patching a message belonging to someone else is refused as forbidden, not unauthorized. The
-   * caller is identified and simply does not own the message; a 401 tells them to authenticate
-   * again, which cannot help.
-   */
-  /**
    * A message body accepts what the request declares and nothing else. Reading it used to wrap
    * Jackson's rejection in a processing exception, which carries the server's own failure status, so
    * a misspelled property was answered 500. The patch body accepts the notification status alone,
@@ -193,6 +188,11 @@ public class MessagesResourceTest extends AbstractMessagingServerResourceTest {
         "a patch naming a property the endpoint does not accept should be a bad request");
   }
 
+  /**
+   * Patching a message belonging to someone else is refused as forbidden, not unauthorized. The
+   * caller is identified and simply does not own the message; a 401 tells them to authenticate
+   * again, which cannot help.
+   */
   @Test
   public void patchingAnotherUsersMessageIsForbidden() {
     Map<String, Object> content = new HashMap<>();

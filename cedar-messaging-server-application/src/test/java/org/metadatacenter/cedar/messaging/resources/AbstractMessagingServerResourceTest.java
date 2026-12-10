@@ -34,7 +34,7 @@ public abstract class AbstractMessagingServerResourceTest {
   private static void redirectEnvironment() {
     // Must run before the test support boots the server, which reads the MySQL env vars.
     // The message store comes from an in-process MariaDB; Redis is redirected to a dead port,
-    // since queue writes are best-effort - the suite needs no live backend at all. Alternate
+    // since queue writes are best-effort - the suite needs no live backend at all. OS-assigned
     // server ports, so the test instance never collides with a running dev server.
     EmbeddedCedarMySql.startAndRedirectEnvironment("CEDAR_MESSAGING_MYSQL", Map.of(
         "CEDAR_MESSAGING_HTTP_PORT", "0",

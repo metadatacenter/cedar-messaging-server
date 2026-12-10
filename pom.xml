@@ -5,12 +5,12 @@
   <parent>
     <groupId>org.metadatacenter</groupId>
     <artifactId>cedar-parent</artifactId>
-    <version>3.0.4</version>
+    <version>3.0.5</version>
   </parent>
 
   <groupId>org.metadatacenter</groupId>
   <artifactId>cedar-messaging-server</artifactId>
-  <version>3.0.4</version>
+  <version>3.0.5</version>
   <packaging>pom</packaging>
 
 
@@ -23,6 +23,13 @@
     <url>https://github.com/metadatacenter/cedar-messaging-server</url>
     <tag>HEAD</tag>
   </scm>
+
+  <properties>
+    <!-- The opt-in -Pnullaway profile checks every package of the server, with JSpecify @Nullable
+         marking every value that may be absent. The microservice libraries' packages are listed too.
+         They are annotated the same way, so the server can rely on what their declarations say. -->
+    <nullaway.annotated.packages>org.metadatacenter.cedar.messaging,org.metadatacenter.messaging,${nullaway.microservice.libraries.packages}</nullaway.annotated.packages>
+  </properties>
 
   <modules>
     <module>cedar-messaging-server-core</module>

@@ -35,8 +35,8 @@ public class MessagingRoutesRespondTest {
   static {
     // Must run before the test support boots the server, which reads the MySQL and port env vars.
     // The message store comes from an in-process MariaDB; Redis is redirected to a dead port, since
-    // queue writes are best-effort and no probe here gets far enough to need one. Server ports are OS-assigned
-    // from the dev server and from every other booting test class.
+    // queue writes are best-effort and no probe here gets far enough to need one. Server ports are
+    // OS-assigned, so the test instance never collides with the dev server or other booting test classes.
     EmbeddedCedarMySql.startAndRedirectEnvironment("CEDAR_MESSAGING_MYSQL", Map.of(
         "CEDAR_MESSAGING_HTTP_PORT", "0",
         "CEDAR_MESSAGING_ADMIN_PORT", "0",

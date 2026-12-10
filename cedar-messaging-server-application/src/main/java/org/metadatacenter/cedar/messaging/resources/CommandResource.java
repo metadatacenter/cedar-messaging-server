@@ -62,7 +62,7 @@ public class CommandResource extends AbstractMessagingResource {
     CedarRequestContext c = buildRequestContext();
     c.must(c.user()).be(LoggedIn);
 
-    int updated = userMessageDAO.markAllAsRead(c.getCedarUser().getId());
+    int updated = userMessageDAO.markAllAsRead(c.requireCedarUser().getId());
 
     Map<String, Object> map = new HashMap<>();
     map.put("updated", updated);
