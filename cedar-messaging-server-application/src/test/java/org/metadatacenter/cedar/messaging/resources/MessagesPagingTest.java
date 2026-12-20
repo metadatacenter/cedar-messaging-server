@@ -68,6 +68,29 @@ public class MessagesPagingTest extends AbstractMessagingServerResourceTest {
   }
 
   @Test
+  public void pagingLinksKeepTheHttpsOriginForwardedByIngress() throws Exception {
+    sendToUser2(2);
+    Response response = client.target(baseUrlMessages + "?limit=1").request()
+        .header("Authorization", authHeader2)
+        .header("X-Forwarded-Proto", "https")
+        .header("X-Forwarded-Host", "messaging.example.org")
+        .header("X-Forwarded-Port", "443")
+        .get();
+    String body = response.readEntity(String.class);
+    assertEquals(200, response.getStatus(), body);
+    JsonNode paging = JsonMapper.STRICT_MAPPER.readTree(body).path("paging");
+    assertFalse(paging.path("next").asText("").isBlank(), "paging must include a next link: " + paging);
+    for (JsonNode link : paging) {
+      if (!link.isTextual() || link.asText().isBlank()) {
+        continue;
+      }
+      URI uri = URI.create(link.asText());
+      assertEquals("https", uri.getScheme(), link.asText());
+      assertEquals("messaging.example.org", uri.getHost(), link.asText());
+    }
+  }
+
+  @Test
   public void withoutALimitAPageHoldsOneHundredMessages() throws Exception {
     sendToUser2(105);
 
