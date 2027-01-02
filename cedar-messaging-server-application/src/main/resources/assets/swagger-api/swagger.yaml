@@ -9,7 +9,7 @@ info:
     Every endpoint acts on the caller's own messages. Sending in a process's name is the one thing
     here that needs a permission beyond being logged in.
   title: CEDAR Messaging Server API
-  version: 3.0.15
+  version: 3.0.16
 paths:
   /:
     get:
@@ -799,7 +799,6 @@ components:
           - publishedStatusRequired
           - referenceCheckUnavailable
           - referenceOperandCopyUnavailable
-          - rejected-alias
           - roundTripFailed
           - snapshot-mismatch
           - successorExists
